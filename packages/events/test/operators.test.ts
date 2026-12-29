@@ -90,6 +90,101 @@ describe.each(operators)('%s', (_name, operator, expected) => {
 	});
 });
 
+describe.each<[string, TOperator, number[]]>([
+	['DebounceEvents', (source) => DebounceEvents(source, 100), [1]],
+	['ThrottleEvents', (source) => ThrottleEvents(source, 100), [1, 2]],
+])('%s with an armed timer', (_name, operator, published) => {
+	it('return() clears the timer and resolves the pending next()', async () => {
+		const bus = new EventBus<number>();
+		const output = operator(bus.Stream());
+		let read = output.next();
+		for (const value of published) {
+			bus.Publish(value);
+		}
+		await vi.advanceTimersByTimeAsync(0);
+		// Throttle yields the first item at once; the next one is what waits for the timer.
+		if (published.length > 1) {
+			await expect(read).resolves.toEqual(item(1));
+			read = output.next();
+			await vi.advanceTimersByTimeAsync(0);
+		}
+		expect(vi.getTimerCount()).toBe(1);
+		await output.return!();
+		expect(vi.getTimerCount()).toBe(0);
+		await expect(read).resolves.toEqual(done);
+	});
+});
+
+describe('timed operators with a slow consumer', () => {
+	/** Publishes each value 30 ms after the one before, with no next() pending. */
+	async function PublishBurst(bus: EventBus<number>, values: number[]): Promise<void> {
+		for (const value of values) {
+			bus.Publish(value);
+			await vi.advanceTimersByTimeAsync(30);
+		}
+	}
+
+	it('debounce yields the last value of a burst, not one from the middle', async () => {
+		const bus = new EventBus<number>();
+		const output = DebounceEvents(bus.Stream(), 100);
+		const first = output.next();
+		bus.Publish(1);
+		await vi.advanceTimersByTimeAsync(100);
+		await expect(first).resolves.toEqual(item(1));
+		await PublishBurst(bus, [2, 3, 4]);
+		await vi.advanceTimersByTimeAsync(500);
+		await expect(output.next()).resolves.toEqual(item(4));
+		await output.return!();
+	});
+
+	it('throttle yields the latest value of the window', async () => {
+		const bus = new EventBus<number>();
+		const output = ThrottleEvents(bus.Stream(), 100);
+		bus.Publish(1);
+		await expect(output.next()).resolves.toEqual(item(1));
+		await PublishBurst(bus, [2, 3, 4]);
+		await vi.advanceTimersByTimeAsync(500);
+		await expect(output.next()).resolves.toEqual(item(4));
+		await output.return!();
+	});
+
+	it.each<[string, TOperator]>([
+		['debounce', (source) => DebounceEvents(source, 100)],
+		['throttle', (source) => ThrottleEvents(source, 100)],
+	])('%s holds only the latest undelivered output', async (_name, operator) => {
+		const bus = new EventBus<number>();
+		const output = operator(bus.Stream());
+		const first = output.next();
+		bus.Publish(1);
+		await vi.advanceTimersByTimeAsync(100);
+		await expect(first).resolves.toEqual(item(1));
+		for (const value of [2, 3]) {
+			bus.Publish(value);
+			await vi.advanceTimersByTimeAsync(500);
+		}
+		bus.Close();
+		await expect(Collect(output)).resolves.toEqual([3]);
+	});
+
+	it('gives the event loop a turn while reading ahead of an always ready source', async () => {
+		let produced = 0;
+		async function* Ready(): AsyncGenerator<number> {
+			while (produced < 5000) {
+				yield produced++;
+			}
+		}
+		const output = ThrottleEvents(Ready(), 100);
+		await expect(output.next()).resolves.toEqual(item(0));
+		await new Promise((resolve) => setImmediate(resolve));
+		expect(produced).toBeLessThan(5000);
+		// It carries on afterwards.
+		while (produced < 5000) {
+			await new Promise((resolve) => setImmediate(resolve));
+		}
+		await expect(output.next()).resolves.toEqual(item(4999));
+	});
+});
+
 describe('operator details', () => {
 	it('chunks into full batches and one last partial batch', async () => {
 		const bus = new EventBus<number>();

@@ -115,7 +115,11 @@ function GroupEventsByKey<T, K>(
 
 ## Operators
 
-The operators are iterators over any `AsyncIterable`. They read the source only while a `next()` is pending, with at most one source `next()` outstanding.
+The operators are iterators over any `AsyncIterable`, with at most one source `next()` outstanding. They read nothing before the first `next()`. `ChunkEvents`, `GroupEventsByKey` and the timed operators with a zero delay then read only while a `next()` is pending.
+
+- `DebounceEvents` and `ThrottleEvents` with a delay above 0 keep reading the source, whether or not a `next()` is pending, until the source ends or `return()` is called. Call `return()` (or leave the `for await` loop) when done.
+- They hold at most one undelivered output: a newer one, including the one flushed when the source ends or fails, replaces it. A slow consumer gets the latest output and skips older ones.
+- After 1024 reads with no `next()` pending they give the event loop a turn, so a source that is always ready cannot starve timers or I/O.
 
 - `return()` clears timers, resolves pending `next()` calls with done and calls the source's `return()`. It does not wait for a source whose `next()` is still pending.
 - When the source ends, pending items are yielded and the operator is then done. When it fails, pending items are yielded and one `next()` then rejects with the source's error.
