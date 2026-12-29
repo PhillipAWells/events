@@ -1,0 +1,119 @@
+[
+  {
+    "name": "callbacks run in subscription order and streams receive every event",
+    "subscribers": [{ "id": "s", "type": "stream" }, { "id": "a", "type": "callback" }, { "id": "b", "type": "callback" }],
+    "steps": [{ "publish": 1 }, { "publish": 2 }],
+    "expect": {
+      "callbacks": [["a", 1], ["b", 1], ["a", 2], ["b", 2]],
+      "streams": { "s": [1, 2] }
+    }
+  },
+  {
+    "name": "nested publishes are delivered first in, first out, after the current event",
+    "subscribers": [
+      {
+        "id": "a",
+        "type": "callback",
+        "on": [
+          { "value": 1, "do": [{ "publish": 2 }, { "publish": 3 }] },
+          { "value": 2, "do": [{ "publish": 4 }] }
+        ]
+      },
+      { "id": "b", "type": "callback" },
+      { "id": "s", "type": "stream" }
+    ],
+    "steps": [{ "publish": 1 }],
+    "expect": {
+      "callbacks": [["a", 1], ["b", 1], ["a", 2], ["b", 2], ["a", 3], ["b", 3], ["a", 4], ["b", 4]],
+      "streams": { "s": [1, 2, 3, 4] }
+    }
+  },
+  {
+    "name": "nested depth is limited to 64",
+    "subscribers": [{ "id": "a", "type": "callback", "on": [{ "do": [{ "publishNext": true }] }] }],
+    "steps": [{ "publish": 0 }],
+    "expect": {
+      "summary": { "a": { "count": 65, "first": 0, "last": 64 } },
+      "failures": [["a", "rejected", 1]],
+      "droppedNested": { "depth": 1, "queue": 0 }
+    }
+  },
+  {
+    "name": "nested queue is limited to 1024 events",
+    "subscribers": [{ "id": "a", "type": "callback", "on": [{ "value": 0, "do": [{ "fanOut": 1029 }] }] }],
+    "steps": [{ "publish": 0 }],
+    "expect": {
+      "summary": { "a": { "count": 1025, "first": 0, "last": 1024 } },
+      "failures": [["a", "rejected", 5]],
+      "droppedNested": { "depth": 0, "queue": 5 }
+    }
+  },
+  {
+    "name": "a subscriber added during delivery does not see the current event",
+    "subscribers": [
+      {
+        "id": "a",
+        "type": "callback",
+        "on": [{ "value": 1, "do": [{ "subscribe": { "id": "c", "type": "callback" } }, { "subscribe": { "id": "s", "type": "stream" } }] }]
+      },
+      { "id": "b", "type": "callback" }
+    ],
+    "steps": [{ "publish": 1 }, { "publish": 2 }],
+    "expect": {
+      "callbacks": [["a", 1], ["b", 1], ["a", 2], ["b", 2], ["c", 2]],
+      "streams": { "s": [2] }
+    }
+  },
+  {
+    "name": "a subscriber added during delivery sees a nested event",
+    "subscribers": [
+      {
+        "id": "a",
+        "type": "callback",
+        "on": [{ "value": 1, "do": [{ "subscribe": { "id": "c", "type": "callback" } }, { "publish": 2 }] }]
+      }
+    ],
+    "steps": [{ "publish": 1 }],
+    "expect": {
+      "callbacks": [["a", 1], ["a", 2], ["c", 2]]
+    }
+  },
+  {
+    "name": "a subscriber removed during delivery still sees the current event but not a nested one",
+    "subscribers": [
+      { "id": "a", "type": "callback", "on": [{ "value": 1, "do": [{ "publish": 2 }, { "unsubscribe": "b" }] }] },
+      { "id": "b", "type": "callback" }
+    ],
+    "steps": [{ "publish": 1 }, { "publish": 3 }],
+    "expect": {
+      "callbacks": [["a", 1], ["b", 1], ["a", 2], ["a", 3]]
+    }
+  },
+  {
+    "name": "close during a callback finishes the callbacks, skips streams and drops nested events",
+    "subscribers": [
+      { "id": "s", "type": "stream" },
+      { "id": "a", "type": "callback", "on": [{ "value": 2, "do": [{ "publish": 9 }, { "close": true }] }] },
+      { "id": "b", "type": "callback" }
+    ],
+    "steps": [{ "publish": 1 }, { "publish": 2 }, { "publish": 3 }],
+    "expect": {
+      "callbacks": [["a", 1], ["b", 1], ["a", 2], ["b", 2]],
+      "streams": { "s": [1] }
+    }
+  },
+  {
+    "name": "a failing callback does not block the others",
+    "subscribers": [
+      { "id": "a", "type": "callback", "on": [{ "do": [{ "fail": true }] }] },
+      { "id": "b", "type": "callback" },
+      { "id": "s", "type": "stream" }
+    ],
+    "steps": [{ "publish": 1 }, { "publish": 2 }],
+    "expect": {
+      "callbacks": [["a", 1], ["b", 1], ["a", 2], ["b", 2]],
+      "streams": { "s": [1, 2] },
+      "failures": [["a", "error", 1], ["a", "error", 1]]
+    }
+  }
+]

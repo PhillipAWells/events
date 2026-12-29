@@ -28,10 +28,15 @@
 
 ## Project
 
-Event publishing and subscription built on RxJS.
+In-process publish/subscribe. The TypeScript package is in `packages/events`.
 
 - Check: `sh scripts/check.sh`
+- `testdata/vectors` defines shared behaviour. Every implementation runs all of it. Change the vectors and the implementations together; do not weaken a case to make one pass.
+- All packages share one version.
+- `@pawells/events` has no runtime dependencies.
 
 ## Read on demand
 
 - `README.md`: before changing installation or usage.
+- `packages/events/SPEC.md`: before changing public behaviour.
+- `testdata/vectors/README.md`: before changing shared behaviour.
