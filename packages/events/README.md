@@ -66,6 +66,8 @@ GroupEventsByKey(bus.Stream(), (event) => event.kind, 5); // [kind, events] pair
 const [registered, others] = bus.Partition((event) => event.kind === 'registered');
 ```
 
+With a delay above 0, `DebounceEvents` and `ThrottleEvents` keep reading the source even while you are not waiting on them: a slow consumer gets the latest output and skips older ones. Leave the loop or call `return()` when done.
+
 ### RxJS
 
 The package does not depend on RxJS. To wrap a bus in an `Observable`:

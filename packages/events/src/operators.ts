@@ -3,6 +3,8 @@ import { Queue } from './queue.js';
 /** The longest delay Node timers support; a longer one fires at once. */
 const MAX_DELAY_MS = 2_147_483_647;
 const DEFAULT_MAX_GROUPS = 1024;
+/** Source reads made with no `next()` pending before the event loop gets a turn. */
+const MAX_READ_AHEAD = 1024;
 
 interface IWaiter<Out> {
 	resolve: (result: IteratorResult<Out, undefined>) => void;
@@ -13,9 +15,9 @@ const Ignore = (): void => {};
 const Done = (): IteratorResult<never, undefined> => ({ done: true, value: undefined });
 
 /**
- * Shared plumbing of the operators. It reads the source only while a `next()` is pending, with at
- * most one source `next()` outstanding. Not an async generator: `return()` on a generator waits
- * for the source.
+ * Shared plumbing of the operators. It reads the source only while a `next()` is pending, unless
+ * `ReadsAhead` is set, with at most one source `next()` outstanding. Not an async generator:
+ * `return()` on a generator waits for the source.
  */
 abstract class Operator<T, Out> implements AsyncIterableIterator<Out, undefined> {
 	private readonly source: AsyncIterator<T>;
@@ -24,6 +26,8 @@ abstract class Operator<T, Out> implements AsyncIterableIterator<Out, undefined>
 	private reading = false;
 	private finished = false;
 	private failure: { error: unknown } | undefined;
+	private readAhead = 0;
+	private yielding = false;
 
 	constructor(source: AsyncIterable<T>) {
 		this.source = source[Symbol.asyncIterator]();
@@ -59,6 +63,14 @@ abstract class Operator<T, Out> implements AsyncIterableIterator<Out, undefined>
 		return this;
 	}
 
+	/**
+	 * Keep reading after the first `next()`, whether or not one is pending, and hold only the
+	 * latest undelivered output.
+	 */
+	protected get ReadsAhead(): boolean {
+		return false;
+	}
+
 	/** Takes one source item. */
 	protected abstract Accept(item: T): void;
 	/** The source ended: emit what is pending. */
@@ -67,6 +79,9 @@ abstract class Operator<T, Out> implements AsyncIterableIterator<Out, undefined>
 	protected abstract Cancel(): void;
 
 	protected Emit(value: Out): void {
+		if (this.ReadsAhead) {
+			this.ready.Clear();
+		}
 		this.ready.Push(value);
 		this.Settle();
 	}
@@ -88,7 +103,25 @@ abstract class Operator<T, Out> implements AsyncIterableIterator<Out, undefined>
 	}
 
 	private Read(): void {
-		if (this.reading || this.finished || this.waiters.Length === 0) {
+		if (this.reading || this.finished) {
+			return;
+		}
+		if (this.waiters.Length > 0) {
+			this.readAhead = 0;
+		} else if (!this.ReadsAhead) {
+			return;
+		} else if (this.readAhead < MAX_READ_AHEAD) {
+			this.readAhead += 1;
+		} else {
+			// An always ready source would otherwise starve timers and I/O.
+			if (!this.yielding) {
+				this.yielding = true;
+				setImmediate(() => {
+					this.yielding = false;
+					this.readAhead = 0;
+					this.Read();
+				});
+			}
 			return;
 		}
 		this.reading = true;
@@ -130,10 +163,25 @@ abstract class Operator<T, Out> implements AsyncIterableIterator<Out, undefined>
 	}
 }
 
-/** An operator that holds back the latest item until a timer fires. */
+/**
+ * An operator that holds back the latest item until a timer fires. With a delay above 0 it reads
+ * ahead, so that a slow consumer gets the latest output and not one left waiting in the source.
+ */
 abstract class TimedOperator<T> extends Operator<T, T> {
 	protected pending: { item: T } | undefined;
 	private timer: ReturnType<typeof setTimeout> | undefined;
+
+	constructor(
+		source: AsyncIterable<T>,
+		protected readonly delayMs: number,
+	) {
+		super(source);
+	}
+
+	protected override get ReadsAhead(): boolean {
+		// A zero delay yields every item, so it must not replace any.
+		return this.delayMs > 0;
+	}
 
 	protected get IsArmed(): boolean {
 		return this.timer !== undefined;
@@ -167,36 +215,22 @@ abstract class TimedOperator<T> extends Operator<T, T> {
 }
 
 class Debounce<T> extends TimedOperator<T> {
-	constructor(
-		source: AsyncIterable<T>,
-		private readonly quietMs: number,
-	) {
-		super(source);
-	}
-
 	protected Accept(item: T): void {
-		if (this.quietMs === 0) {
+		if (this.delayMs === 0) {
 			this.Emit(item);
 			return;
 		}
 		this.pending = { item };
-		this.Arm(this.quietMs);
+		this.Arm(this.delayMs);
 	}
 }
 
 class Throttle<T> extends TimedOperator<T> {
 	private emittedAt = -Infinity;
 
-	constructor(
-		source: AsyncIterable<T>,
-		private readonly intervalMs: number,
-	) {
-		super(source);
-	}
-
 	protected Accept(item: T): void {
 		// The clock is read here too: a source that is always ready starves the timer.
-		const remaining = this.emittedAt + this.intervalMs - performance.now();
+		const remaining = this.emittedAt + this.delayMs - performance.now();
 		if (remaining <= 0) {
 			this.Cancel();
 			this.emittedAt = performance.now();
@@ -309,7 +343,8 @@ function RequireDelay(name: string, value: number): void {
 
 /**
  * Yields an item once the source has been quiet for `quietMs` after it; a newer item replaces it.
- * A source that is never quiet yields nothing until it ends.
+ * A source that is never quiet yields nothing until it ends. With `quietMs` above 0, the source is
+ * read without waiting for the consumer, and a newer output replaces an undelivered one.
  */
 export function DebounceEvents<T>(source: AsyncIterable<T>, quietMs: number): AsyncIterableIterator<T> {
 	RequireDelay('quietMs', quietMs);
@@ -318,7 +353,8 @@ export function DebounceEvents<T>(source: AsyncIterable<T>, quietMs: number): As
 
 /**
  * Yields the first item at once, then at most one per `intervalMs`: the latest of each window.
- * A pending item is yielded at once when the source ends.
+ * A pending item is yielded at once when the source ends. With `intervalMs` above 0, the source is
+ * read without waiting for the consumer, and a newer output replaces an undelivered one.
  */
 export function ThrottleEvents<T>(source: AsyncIterable<T>, intervalMs: number): AsyncIterableIterator<T> {
 	RequireDelay('intervalMs', intervalMs);
