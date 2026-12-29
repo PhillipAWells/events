@@ -1,0 +1,72 @@
+{
+  "name": "@pawells/events",
+  "displayName": "Events",
+  "description": "In-process publish/subscribe for TypeScript: callbacks, bounded async-iterator streams, debounce, throttle and grouping",
+  "version": "4.0.0",
+  "license": "MIT",
+  "author": "Aaron Wells",
+  "homepage": "https://github.com/PhillipAWells/events/tree/main/packages/events#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PhillipAWells/events.git",
+    "directory": "packages/events"
+  },
+  "bugs": {
+    "url": "https://github.com/PhillipAWells/events/issues"
+  },
+  "funding": "https://github.com/sponsors/PhillipAWells",
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "!**/*.tsbuildinfo",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "keywords": [
+    "typescript",
+    "events",
+    "event-bus",
+    "pubsub",
+    "async-iterator",
+    "backpressure"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "lint": "eslint . && yarn typecheck",
+    "test": "vitest run --coverage",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@types/node": "^22.0.0",
+    "@vitest/coverage-v8": "^5.0.0",
+    "eslint": "^10.0.0",
+    "eslint-config-prettier": "^10.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "~6.0.0",
+    "typescript-eslint": "^8.77.0",
+    "vite": "^8.0.0",
+    "vitest": "^5.0.0"
+  }
+}

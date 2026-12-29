@@ -1,0 +1,74 @@
+[
+  {
+    "name": "drop-oldest at capacity 1 keeps the latest",
+    "stream": { "capacity": 1, "overflow": "drop-oldest" },
+    "steps": [{ "publish": 1 }, { "publish": 2 }, { "publish": 3 }],
+    "expect": { "items": [3], "overflowed": false, "dropped": 2, "ended": false }
+  },
+  {
+    "name": "drop-oldest at capacity 2",
+    "stream": { "capacity": 2, "overflow": "drop-oldest" },
+    "steps": [{ "publish": 1 }, { "publish": 2 }, { "publish": 3 }],
+    "expect": { "items": [2, 3], "overflowed": false, "dropped": 1, "ended": false }
+  },
+  {
+    "name": "drop-newest at capacity 1 keeps the first",
+    "stream": { "capacity": 1, "overflow": "drop-newest" },
+    "steps": [{ "publish": 1 }, { "publish": 2 }, { "publish": 3 }],
+    "expect": { "items": [1], "overflowed": false, "dropped": 2, "ended": false }
+  },
+  {
+    "name": "drop-newest at capacity 2",
+    "stream": { "capacity": 2, "overflow": "drop-newest" },
+    "steps": [{ "publish": 1 }, { "publish": 2 }, { "publish": 3 }],
+    "expect": { "items": [1, 2], "overflowed": false, "dropped": 1, "ended": false }
+  },
+  {
+    "name": "a consumed slot accepts again",
+    "stream": { "capacity": 1, "overflow": "drop-newest" },
+    "steps": [{ "publish": 1 }, { "take": 1 }, { "publish": 2 }],
+    "expect": { "items": [1, 2], "overflowed": false, "dropped": 0, "ended": false }
+  },
+  {
+    "name": "error at capacity 1",
+    "stream": { "capacity": 1, "overflow": "error" },
+    "steps": [{ "publish": 1 }, { "publish": 2 }, { "publish": 3 }],
+    "expect": { "items": [1], "overflowed": true, "ended": true }
+  },
+  {
+    "name": "error at capacity 2",
+    "stream": { "capacity": 2, "overflow": "error" },
+    "steps": [{ "publish": 1 }, { "publish": 2 }, { "publish": 3 }],
+    "expect": { "items": [1, 2], "overflowed": true, "ended": true }
+  },
+  {
+    "name": "drop-oldest after a partial read discards unread events only",
+    "stream": { "capacity": 2, "overflow": "drop-oldest" },
+    "steps": [{ "publish": 1 }, { "publish": 2 }, { "take": 1 }, { "publish": 3 }, { "publish": 4 }],
+    "expect": { "items": [1, 3, 4], "overflowed": false, "dropped": 1, "ended": false }
+  },
+  {
+    "name": "an overflowed stream reports the error after the queued events and accepts nothing more",
+    "stream": { "capacity": 2, "overflow": "error" },
+    "steps": [{ "publish": 1 }, { "publish": 2 }, { "publish": 3 }, { "take": 1 }, { "publish": 4 }],
+    "expect": { "items": [1, 2], "overflowed": true, "ended": true }
+  },
+  {
+    "name": "close of the bus keeps queued events",
+    "stream": { "capacity": null, "overflow": "drop-oldest" },
+    "steps": [{ "publish": 1 }, { "publish": 2 }, { "closeBus": true }, { "publish": 3 }],
+    "expect": { "items": [1, 2], "overflowed": false, "dropped": 0, "ended": true }
+  },
+  {
+    "name": "close of the stream discards queued events",
+    "stream": { "capacity": null, "overflow": "drop-oldest" },
+    "steps": [{ "publish": 1 }, { "publish": 2 }, { "closeStream": true }, { "publish": 3 }],
+    "expect": { "items": [], "overflowed": false, "dropped": 0, "ended": true }
+  },
+  {
+    "name": "close of the stream discards a pending overflow error",
+    "stream": { "capacity": 1, "overflow": "error" },
+    "steps": [{ "publish": 1 }, { "publish": 2 }, { "closeStream": true }],
+    "expect": { "items": [], "overflowed": false, "ended": true }
+  }
+]
