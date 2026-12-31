@@ -1,7 +1,8 @@
 {
   "repo": "PhillipAWells/events",
   "types": [
-    "node"
+    "node",
+    "rust"
   ],
   "visibility": "public",
   "unmanaged": []

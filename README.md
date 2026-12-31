@@ -12,6 +12,7 @@ Not released yet.
 | Package | Description |
 | --- | --- |
 | [`@pawells/events`](packages/events/README.md) | TypeScript event bus, streams and operators |
+| [`pawells-events`](crates/events/README.md) | Rust event bus, streams and operators |
 
 Behaviour shared between implementations is described by the [vectors](testdata/vectors/README.md).
 
@@ -23,7 +24,23 @@ Once released:
 yarn add @pawells/events
 ```
 
+The Rust crate comes from the `pawells` registry. Add the registry to `.cargo/config.toml`:
+
+```toml
+[registries.pawells]
+index = "sparse+https://cargo-registry.pragma-once.net/"
+```
+
+Then depend on the crate:
+
+```toml
+[dependencies]
+pawells-events = { version = "4.0.0", registry = "pawells" }
+```
+
 ## Usage
+
+TypeScript:
 
 ```ts
 import { EventBus } from '@pawells/events';
@@ -34,7 +51,22 @@ bus.Publish('started');
 bus.Close();
 ```
 
-See the [package README](packages/events/README.md) for streams and operators.
+Rust:
+
+```rust
+use pawells_events::EventBus;
+
+let bus = EventBus::new();
+bus.subscribe(|event: &&str| {
+    println!("{event}");
+    Ok(())
+})
+.forget();
+bus.publish("started");
+bus.close()?;
+```
+
+See the [package README](packages/events/README.md) and the [crate README](crates/events/README.md) for streams and operators.
 
 ## License
 

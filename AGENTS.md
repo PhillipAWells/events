@@ -24,19 +24,28 @@
 - Use Yarn Berry only.
 - Support all Node LTS versions that are not end-of-life.
 - Publish only through CI.
+
+### Rust
+
+- Use the latest stable Rust.
+- Format with `rustfmt`.
+- Treat Clippy warnings as errors.
+- Publish nothing to crates.io.
 <!-- <<< baseline -->
 
 ## Project
 
-In-process publish/subscribe. The TypeScript package is in `packages/events`.
+In-process publish/subscribe. The TypeScript package is in `packages/events`, the Rust crate in `crates/events`.
 
 - Check: `sh scripts/check.sh`
 - `testdata/vectors` defines shared behaviour. Every implementation runs all of it. Change the vectors and the implementations together; do not weaken a case to make one pass.
 - All packages share one version.
 - `@pawells/events` has no runtime dependencies.
+- `pawells-events` depends on tokio only with the `time` feature.
+- The crate builds from its own directory. A test that reads files outside it is listed in `exclude` in its `Cargo.toml`.
 
 ## Read on demand
 
 - `README.md`: before changing installation or usage.
-- `packages/events/SPEC.md`: before changing public behaviour.
+- `packages/events/SPEC.md`, `crates/events/SPEC.md`: before changing public behaviour.
 - `testdata/vectors/README.md`: before changing shared behaviour.
