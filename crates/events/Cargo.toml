@@ -1,0 +1,37 @@
+[package]
+name = "pawells-events"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+description = "In-process publish/subscribe event bus with callback and stream subscribers and explicit backpressure."
+readme = "README.md"
+keywords = ["events", "event-bus", "pubsub", "stream", "backpressure"]
+categories = ["asynchronous", "concurrency"]
+# These tests read the shared vectors, which are outside the crate.
+exclude = ["tests/vectors.rs"]
+
+[features]
+# No defaults: the core depends on no async runtime.
+# Time-based stream operators (`debounce`, `throttle`); pulls in tokio's timer.
+time = ["dep:tokio"]
+
+[dependencies]
+futures-core.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, optional = true, features = ["time"] }
+
+[dev-dependencies]
+criterion.workspace = true
+futures-util.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt", "rt-multi-thread", "macros", "sync", "time", "test-util"] }
+
+[[bench]]
+name = "bus"
+harness = false
+
+[lints]
+workspace = true
