@@ -29,6 +29,9 @@ Then depend on the crate:
 ```toml
 [dependencies]
 pawells-events = { version = "4.0.0", registry = "pawells" }
+# Used by the examples below:
+futures-util = "0.3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
 Add `features = ["time"]` for `debounce` and `throttle`.
