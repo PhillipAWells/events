@@ -17,7 +17,7 @@
 
 ## Installation
 
-Once released, from the `pawells` registry. Add it to `.cargo/config.toml`:
+The crate is in the `pawells` Cargo registry. Add that to `.cargo/config.toml`:
 
 ```toml
 [registries.pawells]
@@ -28,7 +28,7 @@ Then depend on the crate:
 
 ```toml
 [dependencies]
-pawells-events = { version = "4.0.0", registry = "pawells" }
+pawells-events = { version = "4.0.0-dev.1", registry = "pawells" }
 # Used by the examples below:
 futures-util = "0.3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

@@ -5,14 +5,14 @@ In-process publish/subscribe for TypeScript: callbacks, bounded async-iterator s
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 [![Sponsor](https://img.shields.io/github/sponsors/PhillipAWells)](https://github.com/sponsors/PhillipAWells)
 
-Version 4.0.0 is not released yet. It replaces `@pawells/rxjs-events` 3.x with a different API and no runtime dependencies.
+There is no stable release of 4.0.0 yet, only dev builds. It replaces `@pawells/rxjs-events` 3.x with a different API and no runtime dependencies.
 
 ## Installation
 
-Once released:
+Install the dev build. Without `@dev` you get an empty placeholder until the first release.
 
 ```bash
-yarn add @pawells/events
+yarn add @pawells/events@dev
 ```
 
 The package is ESM-only and supports Node.js 22 and later. Its types use `Symbol.dispose`, so a TypeScript project needs `ESNext.Disposable` (or `ESNext`) in `lib`.
