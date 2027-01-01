@@ -7,7 +7,7 @@ In-process publish/subscribe: callbacks, bounded streams, debounce, throttle and
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![GitHub Sponsors](https://img.shields.io/github/sponsors/PhillipAWells)](https://github.com/sponsors/PhillipAWells)
 
-Not released yet.
+There is no stable release of 4.0.0 yet, only dev builds.
 
 | Package | Description |
 | --- | --- |
@@ -18,10 +18,10 @@ Behaviour shared between implementations is described by the [vectors](testdata/
 
 ## Installation
 
-Once released:
+Install the dev build. Without `@dev` you get an empty placeholder until the first release.
 
 ```bash
-yarn add @pawells/events
+yarn add @pawells/events@dev
 ```
 
 The Rust crate comes from the `pawells` registry. Add the registry to `.cargo/config.toml`:
